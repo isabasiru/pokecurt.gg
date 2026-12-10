@@ -1,0 +1,7 @@
+#pokecrut-tac-host {
+  position: fixed;
+  top: 52px;
+  left: 12px;
+  z-index: 2147483640;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}

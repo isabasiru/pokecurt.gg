@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pokecrut+AI</title>
+    <style>
+      body {
+        width: 410px;
+        margin: 0;
+        padding: 10px;
+        background: #f3ebdd;
+        color: #2b2b2b;
+        font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      .hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+      .hdr h1 {
+        font-size: 15px;
+        margin: 0;
+      }
+      .hdr h1 span {
+        color: #2e6b2a;
+        font-weight: 800;
+      }
+      .card {
+        background: #fbf7ee;
+        border: 1px solid #d9cdb0;
+        border-radius: 8px;
+        padding: 8px;
+        margin-bottom: 8px;
+      }
+      .card.ai {
+        border-color: #3b8fd9;
+        background: #f3f8fd;
+      }
+      .card h2 {
+        margin: 0 0 6px;
+        font-size: 11px;
+        text-transform: uppercase;
+        color: #6b6558;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 11px;
+      }
+      label.chk {
+        flex-direction: row;
+        align-items: center;
+        gap: 4px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      select, input, textarea, button {
+        font: inherit;
+        padding: 4px 6px;
+        border: 1px solid #8a8170;
+        border-radius: 5px;
+        background: #fff;
+        color: #2b2b2b;
+      }
+      textarea {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 11px;
+        min-height: 44px;
+        resize: vertical;
+      }
+      button {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button.primary {
+        background: #2e6b2a;
+        color: #fff;
+        border-color: #2e6b2a;
+        font-weight: 700;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+        margin-top: 6px;
+      }
+      th, td {
+        padding: 3px 4px;
+        border-bottom: 1px solid #d9cdb0;
+        text-align: right;
+      }
+      th:first-child, td:first-child {
+        text-align: left;
+      }
+      .muted {
+        color: #6b6558;
+        font-size: 11px;
+      }
+      .status {
+        margin-top: 5px;
+        padding: 4px 6px;
+        border-radius: 5px;
+        background: rgba(59, 143, 217, 0.12);
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="hdr">
+      <h1>Pokecrut<span>+AI</span> <small class="muted">v2.2 · 20Hz · Overlay+Trade+TTK</small></h1>
+      <button id="open-site" class="primary" type="button">Buka Pokecrut</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px;">
+      Di dalam game, tekan <b>Alt+X</b> untuk membuka HUD real-time 20Hz, <b>S-PRIORITAS + Gold Lock</b>, tombol 1-klik <b>[⚡]</b>, &amp; <b>Pokeball Hunt Radar</b>.
+    </div>
+
+    <div class="card ai">
+      <h2>🤖 Free AI Token &amp; Keyless Cloud Router</h2>
+      <div class="grid2" style="margin-bottom:6px;">
+        <label>Provider
+          <select id="ai-prov">
+            <option value="auto">Auto (Rotate + Keyless Free)</option>
+            <option value="keyless">Keyless Cloud Free (Tanpa Key)</option>
+            <option value="nvidia">NVIDIA NIM Free (nvapi-...)</option>
+            <option value="groq">Groq Free (gsk_...)</option>
+            <option value="gemini">Gemini Free (AIza...)</option>
+            <option value="openrouter">OpenRouter :free (sk-or-...)</option>
+            <option value="cerebras">Cerebras Free (csk-...)</option>
+          </select>
+        </label>
+        <label>Model (Opsional)
+          <input id="ai-model" type="text" placeholder="Auto terbaik" />
+        </label>
+      </div>
+      <label style="margin-bottom:6px;">Slot Token Gratis (Opsional — 1 per baris: NVIDIA / Groq / Gemini / OpenRouter)
+        <textarea id="ai-tokens" placeholder="Kosongkan untuk pakai Keyless Cloud Free otomatis, atau tempel nvapi-... / gsk_... / AIza..."></textarea>
+      </label>
+      <div style="border:1px solid #d0d7de; border-radius:6px; padding:6px; margin-bottom:6px; background:#f6f8fa;">
+        <div class="row" style="justify-content:space-between; margin-bottom:4px;">
+          <b>🔀 Form Khusus 9Router (Multi-Provider Proxy)</b>
+          <label class="chk"><input type="checkbox" id="ai-9r-enabled" /> Aktifkan 9Router</label>
+        </div>
+        <div class="grid2" style="margin-bottom:4px;">
+          <label>Endpoint URL 9Router
+            <input id="ai-9r-endpoint" type="text" placeholder="http://localhost:20128/v1/chat/completions" />
+          </label>
+          <label>Model / Combo (Opsional)
+            <input id="ai-9r-model" type="text" placeholder="Kosong = auto /v1/models" />
+          </label>
+        </div>
+        <label>Token 9Router (sk-... / API Key 9Router)
+          <input id="ai-9r-token" type="password" placeholder="Tempel token 9Router di sini (mis. sk-916...)" />
+        </label>
+      </div>
+      <div class="row" style="justify-content:space-between;">
+        <label class="chk"><input type="checkbox" id="ai-autopin" checked /> 📌 AI Auto-Pin</label>
+        <div class="row">
+          <button id="ai-save" type="button">Simpan</button>
+          <button id="ai-test" class="primary" type="button">🧪 Test AI</button>
+          <button id="ai-test-all" type="button" title="Uji semua token + Keyless sekaligus">🩺 Test Semua</button>
+        </div>
+      </div>
+      <div id="ai-status" class="status" hidden></div>
+      <div id="ai-token-health" class="muted" style="margin-top:4px;" hidden></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:4px;">
+        <h2 style="margin:0;">🧠 Per-Model IQ &amp; Simple I/O</h2>
+        <button id="stats-reset" type="button" style="font-size:10px; padding:2px 6px;">Reset</button>
+      </div>
+      <div id="p-model-stats" class="muted">Belum ada data panggilan AI. Klik <b>Test AI</b> atau tanya AI di HUD.</div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:4px;">
+        <h2 style="margin:0;">📚 Auto-Save Match Knowledge (<span id="know-count">0</span>/50)</h2>
+        <div class="row" style="gap:4px;">
+          <button id="know-export" type="button" style="font-size:10px; padding:2px 6px;">📥 Export</button>
+          <button id="know-clear" type="button" style="font-size:10px; padding:2px 6px;">🗑 Clear</button>
+        </div>
+      </div>
+      <div id="p-know-list" class="muted">Otomatis menyimpan ringkasan komposisi carry, trade, &amp; wave bocor saat match selesai.</div>
+    </div>
+
+    <div class="card">
+      <h2>Kalkulator Manual Unit vs Target</h2>
+      <div class="grid2" style="margin-bottom:6px;">
+        <label>Attacker <select id="p-atk"></select></label>
+        <label>Target <select id="p-tgt"></select></label>
+        <label>Aura +Damage (%) <input id="p-dmgb" type="number" value="0" step="5" min="0" /></label>
+        <label>Aura +Atk Speed (%) <input id="p-asb" type="number" value="0" step="5" min="-80" /></label>
+      </div>
+      <div id="p-combat-out" class="muted">Memuat data…</div>
+    </div>
+
+    <div class="card">
+      <h2>Kalkulator Manual Bunga &amp; Belanja</h2>
+      <div class="grid2" style="margin-bottom:6px;">
+        <label>Mode <select id="p-mode"></select></label>
+        <label>Income <input id="p-inc" type="text" value="70" /></label>
+        <label>Wave <input id="p-wave" type="number" min="1" max="100" value="10" /></label>
+        <label>Gold <input id="p-gold" type="number" min="0" value="300" /></label>
+        <label>Belanja <input id="p-spend" type="number" min="0" value="100" /></label>
+        <label>Proyeksi (Wave) <input id="p-ahead" type="number" min="1" max="10" value="4" /></label>
+      </div>
+      <div id="p-eco-out"></div>
+    </div>
+    <script src="engine.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

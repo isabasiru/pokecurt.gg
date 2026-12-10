@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "Pokecrut+AI",
+  "version": "2.2.0",
+  "description": "Real-time 20Hz tactical HUD, S-Priority Hyper-Carry + Gold Lock advisor, 1-click actions, Pokeball Hunt radar, and multi-provider Free AI Coach for Pokecrut.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://pokecrut.web.id/*",
+    "http://localhost:*/*",
+    "http://127.0.0.1:*/*",
+    "https://text.pollinations.ai/*",
+    "https://integrate.api.nvidia.com/*",
+    "https://api.groq.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://openrouter.ai/*",
+    "https://api.cerebras.ai/*",
+    "https://9router.erlass.institute/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Pokecrut+AI",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pokecrut.web.id/*",
+        "http://localhost:*/*",
+        "http://127.0.0.1:*/*"
+      ],
+      "js": ["bridge.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://pokecrut.web.id/*",
+        "http://localhost:*/*",
+        "http://127.0.0.1:*/*"
+      ],
+      "css": ["styles.css"],
+      "js": ["engine.js", "ui.js"],
+      "world": "ISOLATED",
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["data/rules.json", "data/fallback-data.json"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

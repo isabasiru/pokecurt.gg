@@ -1,0 +1,87 @@
+{
+  "_note": "Game parameters from local/map-data/Pokemon_Defense_FINAL_analysis.md (sections cited per block). null = not in the analysis yet, listed as a TODO in local/data/import-report.json.",
+  "players": {
+    "_source": "Â§1 Identitas map: 10 player slots (Player 1-10) + Creep",
+    "slots": 10
+  },
+  "lives": {
+    "_source": "Â§4.1 Setup: Number of Lives (20/30/40)",
+    "options": [20, 30, 40]
+  },
+  "wave": {
+    "_source": "Â§4.9 Wave: duration cx = 120 s. Â§4.1: inter-wave pause per speed Slow/Average/Fast/Super Fast = 30/25/20/10 s, +5 s when trade is on; time before the first wave 60/40/20/15 s. acquireRange: script udg_WaveAcquireRange = 700, set on every wave and copy creep",
+    "durationSeconds": 120,
+    "interWaveSeconds": { "slow": 30, "average": 25, "fast": 20, "superFast": 10, "tradeBonus": 5 },
+    "firstWaveSeconds": { "slow": 60, "average": 40, "fast": 20, "superFast": 15 },
+    "acquireRange": 700
+  },
+  "modes": {
+    "_source": "Â§4.1 Setup and Â§4.9 Wave: Survival 20 lives (Easy 40, Normal 30), Duel 40 (HCL -nm), Fast Duel lives dialog 20/30/40. Survival sends z[Q]xP[Q] + z[Q-1]xP[Q-1] + z[Q-2]xP[Q-2]. waveSet = wave set func in waves.csv (Lampiran D); empty (no list waves) for Duel/Fast Duel: script Trig_Trig_66 sends only copies of the players' armies (user-verified). copyArmyAfterWave: copies are sent in waves Q > this value (Duel 0 = every wave, Survival only after the 50-wave limit). initialWild: script udg_integer067 = wild units per player spawned at the mode pick (Mode_Duel 15, Mode_FastDuel 25, Mode_Survival 25; loop in P1_SpawnInitialWild). unitList: Easy/Normal/Hard run T2 (Survival random list) once at the difficulty pick: it sets the unit P[Q] of every wave, drawn from the hx pool (local/map-data/survival.json); their wave set gives only the counts and gold. bossWaveSet (Duel modes, script B3/u5 and e3): every wave Q past the economy waveLimit also sends z[Q] x lx[Q] (boss rows of set e3: Fast Duel 26-45, Duel 51-70) to every living lane; no row after 70. There is no fixed last wave: Survival goes on with army copies after its list, every mode until one player is left (the map has no victory trigger; user decision 2026-11-15: last player standing wins, alone you play until you are out). endgame (Survival only, NOT in the map, user decision 2026-11-15): after the wave list, waves bossFrom..bossTo of bossWaveSet repeat in order up to finalWave - 1, every creep's HP and damage x (1 + growthPerWave x waves past the list); finalWave sends each player a copy of their own army with HP and damage x finalCopyMultiplier instead of the ring copies; whoever is still in after it wins and the match ends (a Survival match with others goes on until everyone is out or the final wave is over). trainerWaves (Duel, NOT in the map, user decision 2026-11-16): waves from..to also send a Trainer (one of types in turn, level by levels) leading the Fast Duel boss row bossFrom + (wave - from), capped at bossTo, to every living lane: wave 30 a Fighter Trainer lv80 with 5 Pachirisu lv100, rising to Arceus rows by wave 49-50",
+    "duel": {
+      "waveSet": "", "lives": [40], "overlappingWaves": 1, "copyArmyAfterWave": 0, "initialWild": 15, "bossWaveSet": "e3",
+      "trainerWaves": {
+        "from": 30, "to": 50, "bossWaveSet": "e3", "bossFrom": 26, "bossTo": 45,
+        "types": ["Fighter", "Fire", "Grass", "Lightning", "Normal", "Psychic", "Water"],
+        "levels": [{ "fromWave": 30, "level": 80 }, { "fromWave": 37, "level": 90 }, { "fromWave": 44, "level": 100 }]
+      }
+    },
+    "fastDuel": { "waveSet": "", "lives": [20, 30, 40], "overlappingWaves": 1, "copyArmyAfterWave": 0, "initialWild": 25, "bossWaveSet": "e3" },
+    "survivalEasy": { "waveSet": "W2", "lives": [40], "overlappingWaves": 3, "copyArmyAfterWave": 50, "initialWild": 25, "unitList": "T2", "endgame": { "bossWaveSet": "e3", "bossFrom": 51, "bossTo": 70, "growthPerWave": 0.05, "finalWave": 100, "finalCopyMultiplier": 2 } },
+    "survivalNormal": { "waveSet": "Y2", "lives": [30], "overlappingWaves": 3, "copyArmyAfterWave": 50, "initialWild": 25, "unitList": "T2", "endgame": { "bossWaveSet": "e3", "bossFrom": 51, "bossTo": 70, "growthPerWave": 0.05, "finalWave": 100, "finalCopyMultiplier": 2 } },
+    "survivalHard": { "waveSet": "Z2", "lives": [20], "overlappingWaves": 3, "copyArmyAfterWave": 50, "initialWild": 25, "unitList": "T2", "endgame": { "bossWaveSet": "e3", "bossFrom": 51, "bossTo": 70, "growthPerWave": 0.05, "finalWave": 100, "finalCopyMultiplier": 2 } },
+    "survivalOld": { "waveSet": "U2", "lives": [20], "overlappingWaves": 3, "copyArmyAfterWave": 50, "initialWild": 25, "endgame": { "bossWaveSet": "e3", "bossFrom": 51, "bossTo": 70, "growthPerWave": 0.05, "finalWave": 100, "finalCopyMultiplier": 2 } }
+  },
+  "wild": {
+    "_source": "script: capacity = udg_integer003 = 25 (Trig_Trig_10 at map init, Mode_Duel, Mode_FastDuel). Wave end refresh (P1_RefreshWildPokemon, Trig_Trig_41..65, players not defeated): if the wild-side units in the player's wild rect are >= capacity, 3 random ones are removed, then every Finder in the rect spawns 1 from its type pool and 1 more spawns from a uniform random type; spawns are not capped. startFinders: 2 preplaced Random Pokemon Finders (h0E4) per player",
+    "capacity": 25,
+    "removedWhenFull": 3,
+    "startFinders": ["Random", "Random"]
+  },
+  "catch": {
+    "_source": "script Catch_Cost10_90pct / Cost15_85pct / Cost20_80pct / Cost30_70pct: point value == 10/15/20/30, GetRandomInt(1,100) <= 90/85/80/70; gold (= point value) is paid only on success, too little gold changes nothing. Catch_Rare30_18pct: point value 30 and one of 7 explicit unit ids (Func0375), 18%; on the real data the rows of cost 30 in slots 41-43 are exactly those 7 species (one per pool), so the slot rule stands in for the id list. Catch_Legendary_12pct: point value >= 200 and the player's FOOD_USED <= 0 (else Catch_Legendary_NoMasterBall); only legend stages use food (ufoo 1), so this allows one legend per player. Arceus (100% / always fails) is not in the wild pools and not modeled",
+    "chanceByCost": { "10": 0.9, "15": 0.85, "20": 0.8, "30": 0.7 },
+    "rare": { "cost": 30, "chance": 0.18, "slotFrom": 41, "slotTo": 43 },
+    "legend": { "minCost": 200, "chance": 0.12, "maxFoodUsed": 0 }
+  },
+  "sell": {
+    "_source": "Â§4.6 Menjual Pokemon: Sell pays 85% x point value in gold (script Xf)",
+    "refundFraction": 0.85
+  },
+  "economy": {
+    "_source": "script. baseStartGold/startFoodCap: Timer_3 (5 s) adds 100 gold and 100 food cap to every player (the restart trigger also sets gold to 100). startGoldBonus: Mode_Duel +400, Mode_FastDuel +2400 ($960), Diff_Easy +75, Diff_Normal/Hard/Old +50. Wave end (Trig_Timer_18): Wave_GiveIncome, Wave_GiveInterest, Wave_Advance, wild refresh. Wave_GiveIncome (players not defeated): Duel and not Bounty: Q <= earlyFlat.untilWave (FastDuelFlatBonusWaves 3) pays 500, else IncomePerWave x Q while Q <= WaveLimit (Duel 50, Fast Duel 25); otherwise (Survival, Bounty) WaveBonusGold[Q] and WaveBonusLumber[Q] (bonusWaveSet columns gold/lumber; Init_WavesDuel = Q2 runs at map init), plus in Bounty IncomePerWave (100) x Q while Q <= 10. Wave_GiveInterest (every player but 11/12, also defeated ones, not in Bounty): gold x InterestPercent / 100 on the gold after income; Duel 5, Fast Duel 2, Easy 15, Normal 10, Hard 5, Old 10 (Mode_Survival); Wave_Advance sets 20 once Q > WaveLimit in Duel modes (0 in Bounty). Kill bounty: Trig_Trig_10 at map init sets GIVES_BOUNTY on the creep player in every mode; Wave_Advance turns it off at Survival wave 41. lateBonus: the wave set functions U2/W2/Y2/Z2 end with a loop that sets WaveBonusGold s[41..50] = 500 (U2) / 2500 ($9C4, W2/Y2/Z2); waves.csv lacks it (user decision: follow the script)",
+    "baseStartGold": 100,
+    "startFoodCap": 100,
+    "afterLimitInterestPercent": 20,
+    "bounty": { "income": 100, "incomeUntilWave": 10 },
+    "modes": {
+      "duel": { "startGoldBonus": 400, "interestPercent": 5, "waveLimit": 50, "incomeOptions": [40, 70, 100], "bountyOption": true, "earlyFlat": { "untilWave": -1, "gold": 0 }, "bonusWaveSet": "Q2", "killBountyUntilWave": -1 },
+      "fastDuel": { "startGoldBonus": 2400, "interestPercent": 2, "waveLimit": 25, "incomeOptions": [150, 200, 250, 300], "bountyOption": false, "earlyFlat": { "untilWave": 3, "gold": 500 }, "bonusWaveSet": "", "killBountyUntilWave": -1 },
+      "survivalEasy": { "startGoldBonus": 75, "interestPercent": 15, "waveLimit": 50, "incomeOptions": [], "bountyOption": false, "earlyFlat": { "untilWave": -1, "gold": 0 }, "bonusWaveSet": "W2", "killBountyUntilWave": 40, "lateBonus": { "fromWave": 41, "toWave": 50, "gold": 2500 } },
+      "survivalNormal": { "startGoldBonus": 50, "interestPercent": 10, "waveLimit": 50, "incomeOptions": [], "bountyOption": false, "earlyFlat": { "untilWave": -1, "gold": 0 }, "bonusWaveSet": "Y2", "killBountyUntilWave": 40, "lateBonus": { "fromWave": 41, "toWave": 50, "gold": 2500 } },
+      "survivalHard": { "startGoldBonus": 50, "interestPercent": 5, "waveLimit": 50, "incomeOptions": [], "bountyOption": false, "earlyFlat": { "untilWave": -1, "gold": 0 }, "bonusWaveSet": "Z2", "killBountyUntilWave": 40, "lateBonus": { "fromWave": 41, "toWave": 50, "gold": 2500 } },
+      "survivalOld": { "startGoldBonus": 50, "interestPercent": 10, "waveLimit": 50, "incomeOptions": [], "bountyOption": false, "earlyFlat": { "untilWave": -1, "gold": 0 }, "bonusWaveSet": "U2", "killBountyUntilWave": 40, "lateBonus": { "fromWave": 41, "toWave": 50, "gold": 500 } }
+    }
+  },
+  "gameplay": {
+    "_source": "part 2 Â§1 (war3mapMisc.txt): MaxUnitSpeed=522, ChanceToMiss=0 (attacks never miss, also uphill). Defender acquire range: the script sets none on a player's fighting copies (Trig_Trig_37 creates them with no order and no SetUnitAcquireRange), so each unit uses its w3u uacq (1000 on 729 of 735 imported units). defaultAcquireRange is for units without uacq (6 hmpr-based dummies, never defenders): ASSUMED WC3 default, not verified",
+    "maxUnitSpeed": 522,
+    "chanceToMiss": 0,
+    "defaultAcquireRange": 600
+  },
+  "placement": {
+    "_source": "ASSUMED, not verified: the script puts every caught unit on the base lane center (units then push apart by collision). The sim keeps that start tidy: new units take the first free point of a spiral around the center, spacing apart (collision then only pushes units that move). spacing = 2 x the largest w3u collision size (ucol 60) among catchable units and their upgrades in objects.json. baseLaneAreaScale: user decision 2026-12-03 (ticket #12), not from the map: every base lane gets this many times its area, both sides grown by its square root around the center (same shape, lane line unchanged, wild moved out of it) so late waves have room to arrange units; 1 keeps the map's size",
+    "spacing": 120,
+    "baseLaneAreaScale": 1.3
+  },
+  "abilities": {
+    "_source": "Ability tokens in pokemon_units.csv that have no row in abilities.csv and are accepted as such. Meaning unknown: do not guess.",
+    "knownMissingTokens": ["Alit"]
+  },
+  "types": {
+    "_source": "Â§5 Statistik konten, type advantage from in-game text: Normal > Lightning > Water > Fire > Grass > Psychic > Fighter > Normal (each beats the next, the last beats the first). advantageMultiplier unknown (attack/armor mapping marked unverified)",
+    "list": ["Normal", "Lightning", "Water", "Fire", "Grass", "Psychic", "Fighter"],
+    "advantageCycle": ["Normal", "Lightning", "Water", "Fire", "Grass", "Psychic", "Fighter"],
+    "advantageMultiplier": null
+  }
+}
+
