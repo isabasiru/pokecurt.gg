@@ -765,7 +765,20 @@
     return groups;
   }
 
-  function analyzePattern(ctx, snapshot, meSlot, modeKey, waveTracker = null, seed = null) {
+  function playerAttacksSlot(p, targetSlot) {
+    if (!p) return false;
+    return Array.isArray(p.attacks) ? p.attacks.includes(targetSlot) : p.attacks === targetSlot;
+  }
+
+  function isTeamBattleRival(snapshot, meSlot, otherSlot, attackOrder) {
+    if (otherSlot === meSlot) return false;
+    const order = attackOrder || snapshot?.attackOrder;
+    if (order !== "teams") return true;
+    const half = Math.max(1, Math.floor((snapshot?.players?.length || 10) / 2));
+    return (meSlot < half) !== (otherSlot < half);
+  }
+
+  function analyzePattern(ctx, snapshot, meSlot, modeKey, waveTracker = null, seed = null, attackOrder = null) {
     const me = snapshot.players?.[meSlot];
     if (!me) return null;
 
@@ -773,7 +786,7 @@
       snapshot.phase === "wave"
         ? me.attackedBy || []
         : (snapshot.players || [])
-            .map((p, idx) => (p && !p.closed && !p.eliminated && (p.attacks === meSlot || (me.attackedBy || []).includes(idx)) ? idx : -1))
+            .map((p, idx) => (p && !p.closed && !p.eliminated && (playerAttacksSlot(p, meSlot) || (me.attackedBy || []).includes(idx)) ? idx : -1))
             .filter((idx) => idx >= 0);
 
     const incomingUnits = [];
@@ -854,7 +867,7 @@
       // simulate against the strongest living active opponent in the lobby so Duel never reads 0 enemies ("150% Aman" blind spot)
       if (!modeKey.startsWith("survival") && attackers.length === 0) {
         const oppSlots = (snapshot.players || [])
-          .map((p, idx) => (idx !== meSlot && p && !p.closed && !p.eliminated ? idx : -1))
+          .map((p, idx) => (isTeamBattleRival(snapshot, meSlot, idx, attackOrder) && p && !p.closed && !p.eliminated ? idx : -1))
           .filter((idx) => idx >= 0);
         let bestOpp = -1;
         let bestScore = -1;
@@ -1583,7 +1596,7 @@
     const gold = me.gold || 0;
     const wave = Math.max(1, snapshot.wave + (snapshot.phase === "countdown" ? 1 : 0));
     const ecoHold = calcWaveEndGold(ctx.rules, modeKey, incomeSetting, wave, gold);
-    const pattern = analyzePattern(ctx, snapshot, meSlot, modeKey, waveTracker, seed);
+    const pattern = analyzePattern(ctx, snapshot, meSlot, modeKey, waveTracker, seed, opts.attackOrder || null);
     const trades = analyzeTrades(ctx, snapshot, meSlot, pattern);
     const profitableTradeByGive = new Map(
       trades.filter((t) => t.profitable).map((t) => [t.giveId, t])
@@ -1630,7 +1643,7 @@
         .map((p, idx) => (p && !p.closed && !p.eliminated ? idx : -1))
         .filter((idx) => idx >= 0);
       if (opts.attackOrder === "sequence" && activeRing.length >= 2) {
-        const curAttSlot = playersArr.findIndex((p, idx) => idx !== meSlot && p && !p.closed && !p.eliminated && p.attacks === meSlot);
+        const curAttSlot = playersArr.findIndex((p, idx) => idx !== meSlot && p && !p.closed && !p.eliminated && playerAttacksSlot(p, meSlot));
         const startIdx = curAttSlot >= 0 ? activeRing.indexOf(curAttSlot) : activeRing.indexOf(meSlot);
         const seqWeights = [0.55, 0.35, 0.2];
         for (let step = 1; step <= Math.min(3, activeRing.length - 1); step++) {
@@ -1641,7 +1654,7 @@
         }
       }
       const activeOppSlots = playersArr
-        .map((p, idx) => (idx !== meSlot && p && !p.closed && !p.eliminated && p.attacks !== meSlot ? idx : -1))
+        .map((p, idx) => (isTeamBattleRival(snapshot, meSlot, idx, opts.attackOrder) && p && !p.closed && !p.eliminated && !playerAttacksSlot(p, meSlot) ? idx : -1))
         .filter((idx) => idx >= 0);
       if (activeOppSlots.length > 0) {
         const fallbackWt = 0.45 / activeOppSlots.length;
@@ -2437,7 +2450,7 @@
         if (!st) continue;
         const seqInfo = sequenceNextMap.get(u.player);
         const pTag =
-          oppPlayers[u.player]?.attacks === meSlot
+          playerAttacksSlot(oppPlayers[u.player], meSlot)
             ? `Lawan P${u.player + 1} (Sekarang)`
             : seqInfo
               ? `Rotasi W+${seqInfo.step} P${u.player + 1}`
@@ -2635,10 +2648,10 @@
         finders: p.finders || [],
         eliminated: !!p.eliminated,
         outWave: p.outWave,
-        attacks: p.attacks,
+        attacks: Array.isArray(p.attacks) ? p.attacks[0] ?? null : p.attacks,
         attackedBy: p.attackedBy || [],
-        attacksMe: p.attacks === meSlot || (me?.attackedBy || []).includes(i),
-        iAttack: me?.attacks === i,
+        attacksMe: playerAttacksSlot(p, meSlot) || (me?.attackedBy || []).includes(i),
+        iAttack: playerAttacksSlot(me, i),
         estNextIncome: eco.income,
         estNextInterest: eco.interest,
         summary
@@ -2693,7 +2706,7 @@
     const curWaveNum = Math.max(1, (snapshot.wave || 0) + (snapshot.phase === "countdown" ? 1 : 0));
     const spd = Number(opts.speed || snapshot.speed || 1);
     const isSurv = String(modeKey || "").startsWith("survival");
-    const execCutoff = curWaveNum <= 1 ? 999 : isSurv ? 4.8 : spd >= 3 ? 3.5 : 2.0;
+    const execCutoff = curWaveNum <= 1 ? 999 : isSurv ? 4.8 : spd >= 3 ? 4.8 : 2.5;
     const isPreCheckWindow = curWaveNum > 1 && secLeft >= execCutoff && secLeft <= 6.5;
     if (secLeft > Math.max(6.5, execCutoff) || secLeft <= 0.1) {
       return {
@@ -3338,7 +3351,7 @@
     return { defDpsVsAtk, atkDpsVsDef, clearSec, surviveSec, margin };
   }
 
-  function buildDuelMatchupMatrix(ctx, snapshot, meSlot, modeKey, playerNames = []) {
+  function buildDuelMatchupMatrix(ctx, snapshot, meSlot, modeKey, playerNames = [], attackOrder = null) {
     if (!snapshot?.players) return [];
     const me = snapshot.players[meSlot];
     const myDefs = (snapshot.units || [])
@@ -3347,7 +3360,7 @@
 
     const rows = [];
     for (let i = 0; i < snapshot.players.length; i++) {
-      if (i === meSlot) continue;
+      if (!isTeamBattleRival(snapshot, meSlot, i, attackOrder)) continue;
       const p = snapshot.players[i];
       if (!p || p.closed || p.eliminated) continue;
       const theirDefs = (snapshot.units || [])
@@ -3379,9 +3392,9 @@
         name: playerNames[i] || `P${i + 1}`,
         lives: p.lives,
         gold: p.gold,
-        attacks: p.attacks,
-        attacksMe: p.attacks === meSlot || (me?.attackedBy || []).includes(i),
-        iAttack: me?.attacks === i,
+        attacks: Array.isArray(p.attacks) ? p.attacks[0] ?? null : p.attacks,
+        attacksMe: playerAttacksSlot(p, meSlot) || (me?.attackedBy || []).includes(i),
+        iAttack: playerAttacksSlot(me, i),
         summary: sum,
         defendMargin: defendSim.margin,
         defendClearSec: defendSim.clearSec,
@@ -3879,7 +3892,7 @@
     };
   }
 
-  function analyzeDuelOpponent(ctx, snapshot, meSlot, modeKey, playerNames = [], analysis = null) {
+  function analyzeDuelOpponent(ctx, snapshot, meSlot, modeKey, playerNames = [], analysis = null, attackOrder = null) {
     if (!ctx || !snapshot || String(modeKey || "").startsWith("survival")) {
       return { active: false };
     }
@@ -3887,15 +3900,15 @@
     if (!me) return { active: false };
     const candidates = (snapshot.players || [])
       .map((p, i) => ({ p, i }))
-      .filter(({ p, i }) => i !== meSlot && p && !p.closed && !p.eliminated);
+      .filter(({ p, i }) => isTeamBattleRival(snapshot, meSlot, i, attackOrder) && p && !p.closed && !p.eliminated);
     if (!candidates.length) return { active: false };
     // Prefer the player who attacks me, else who I attack, else highest army value
     candidates.sort((a, b) => {
-      const aAtkMe = a.p.attacks === meSlot || (me.attackedBy || []).includes(a.i) ? 1 : 0;
-      const bAtkMe = b.p.attacks === meSlot || (me.attackedBy || []).includes(b.i) ? 1 : 0;
+      const aAtkMe = playerAttacksSlot(a.p, meSlot) || (me.attackedBy || []).includes(a.i) ? 1 : 0;
+      const bAtkMe = playerAttacksSlot(b.p, meSlot) || (me.attackedBy || []).includes(b.i) ? 1 : 0;
       if (aAtkMe !== bAtkMe) return bAtkMe - aAtkMe;
-      const aIAtk = me.attacks === a.i ? 1 : 0;
-      const bIAtk = me.attacks === b.i ? 1 : 0;
+      const aIAtk = playerAttacksSlot(me, a.i) ? 1 : 0;
+      const bIAtk = playerAttacksSlot(me, b.i) ? 1 : 0;
       return bIAtk - aIAtk;
     });
     const opp = candidates[0];

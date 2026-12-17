@@ -406,6 +406,7 @@
     if (!foundMe) {
       if (Number.isInteger(snap?.me)) meSlot = snap.me;
       else if (Number.isInteger(live?.me)) meSlot = live.me;
+      else if (Number.isInteger(live?.seat)) meSlot = live.seat;
     }
 
     const configText = document.getElementById("config")?.textContent?.trim() || "";

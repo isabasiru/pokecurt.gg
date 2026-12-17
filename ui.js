@@ -1004,7 +1004,7 @@
       if (!state.ctx || !state.snapshot) return;
       const { modeKey, income, seed, attackOrder } = detectModeAndIncome();
       const curA = E.analyzeUpgrades(state.ctx, state.snapshot, state.meta.meSlot, modeKey, income, state.waveTracker, seed, currentAnalysisOpts());
-      const dc = E.analyzeDuelOpponent(state.ctx, state.snapshot, state.meta.meSlot, modeKey, state.meta.playerNames, curA);
+      const dc = E.analyzeDuelOpponent(state.ctx, state.snapshot, state.meta.meSlot, modeKey, state.meta.playerNames, curA, attackOrder);
       if (dc?.commands?.length) {
         window.postMessage({ source: CMD_SOURCE, type: "instantBatch", commands: dc.commands }, "*");
         pushLog(`[Duel Counter] ${dc.commands.map((c) => c.label).join(" + ")}`);
@@ -1014,7 +1014,7 @@
     }
     if (e.target.closest("[data-apply-pos]")) {
       if (!state.ctx || !state.snapshot || state.snapshot.phase !== "countdown") return;
-      const { modeKey, seed } = detectModeAndIncome();
+      const { modeKey, seed, attackOrder } = detectModeAndIncome();
       const form = E.planFormation(state.ctx, state.snapshot, state.meta.meSlot, { modeKey, seed });
       if (form.moves.length) {
         window.postMessage({ source: CMD_SOURCE, type: "manualMove", commands: form.moves }, "*");
@@ -1910,13 +1910,13 @@
       el.innerHTML = `<div class="card">Loading data…</div>`;
       return;
     }
-    const { modeKey, seed } = detectModeAndIncome();
+    const { modeKey, seed, attackOrder } = detectModeAndIncome();
     const isDuel = modeKey === "duel" || modeKey === "fastDuel";
     const isSurvival = modeKey.startsWith("survival");
     let html = "";
 
     if (state.snapshot) {
-      const p = E.analyzePattern(state.ctx, state.snapshot, state.meta.meSlot, modeKey, state.waveTracker, seed);
+      const p = E.analyzePattern(state.ctx, state.snapshot, state.meta.meSlot, modeKey, state.waveTracker, seed, attackOrder);
       if (p) {
         html += renderWaveReportCard();
         html += `
@@ -1938,8 +1938,9 @@
         }
 
         if (isDuel) {
-          const duelRows = E.buildDuelMatchupMatrix(state.ctx, state.snapshot, state.meta.meSlot, modeKey, state.meta.playerNames);
-          html += `<div class="card"><h4>⚔️ Matriks Lawan Mode Duel (${duelRows.length} lawan aktif)</h4>`;
+          const duelRows = E.buildDuelMatchupMatrix(state.ctx, state.snapshot, state.meta.meSlot, modeKey, state.meta.playerNames, attackOrder);
+          const teamTitle = attackOrder === "teams" ? `Team Battle (${state.meta.meSlot < 5 ? "Team Ash" : "Team Rocket"})` : "Mode Duel";
+          html += `<div class="card"><h4>⚔️ Matriks Lawan ${teamTitle} (${duelRows.length} lawan aktif)</h4>`;
           if (!duelRows.length) {
             html += `<div class="muted">Tidak ada lawan aktif.</div>`;
           } else {
@@ -2107,7 +2108,7 @@
       strictSPriority: state.autoOpts.strictSPriority
     });
     const duelCounter = typeof E.analyzeDuelOpponent === "function"
-      ? E.analyzeDuelOpponent(state.ctx, state.snapshot, state.meta.meSlot, modeKey, state.meta.playerNames, curAnalysis)
+      ? E.analyzeDuelOpponent(state.ctx, state.snapshot, state.meta.meSlot, modeKey, state.meta.playerNames, curAnalysis, attackOrder)
       : null;
 
     let duelHtml = "";
@@ -2631,7 +2632,7 @@
     if (state.snapshot) {
       const me = state.snapshot.players?.[state.meta.meSlot];
       const lost = state.waveTracker?.totalLivesLost || 0;
-      const { modeKey, seed } = detectModeAndIncome();
+      const { modeKey, seed, attackOrder } = detectModeAndIncome();
       const pat = E.analyzePattern(state.ctx, state.snapshot, state.meta.meSlot, modeKey, state.waveTracker, seed);
       const danger = lost > 0 || (pat?.readinessRatio ?? 1) < 0.95;
       const secTxt = Number.isFinite(state.snapshot.secondsLeft) ? ` · ${Math.ceil(state.snapshot.secondsLeft)}s` : "";
