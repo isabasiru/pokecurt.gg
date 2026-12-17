@@ -1618,9 +1618,13 @@
     const incomingArmorEntries = Object.entries(pattern?.incomingSummary?.armorCounts || {});
     const incomingAtkEntries = Object.entries(pattern?.incomingSummary?.attackCounts || {});
 
-    // Look ahead W+1..W+4 in Survival & Duel NPC/Trainer/Boss waves, plus living Duel opponents in lobby
-    const lookaheadArmorMap = new Map(incomingArmorEntries.map(([k, v]) => [k, Number(v) || 0]));
-    const lookaheadAtkMap = new Map(incomingAtkEntries.map(([k, v]) => [k, Number(v) || 0]));
+    // Look ahead W+1..W+4 in Survival & Duel NPC/Trainer/Boss waves, plus 60/40 Duel hybrid (60% current attacker + 40% active rival lobby/rotation)
+    const incomingArmTotal = incomingArmorEntries.reduce((s, [, v]) => s + (Number(v) || 0), 0);
+    const incomingAtkTotal = incomingAtkEntries.reduce((s, [, v]) => s + (Number(v) || 0), 0);
+    const incScale = !isSurvival && incomingArmTotal > 0 ? 0.6 / incomingArmTotal : 1;
+    const incAtkScale = !isSurvival && incomingAtkTotal > 0 ? 0.6 / incomingAtkTotal : 1;
+    const lookaheadArmorMap = new Map(incomingArmorEntries.map(([k, v]) => [k, (Number(v) || 0) * incScale]));
+    const lookaheadAtkMap = new Map(incomingAtkEntries.map(([k, v]) => [k, (Number(v) || 0) * incAtkScale]));
     const lookaheadPassives = new Set(pattern?.incomingSummary?.passives || []);
     const weights = [0.55, 0.35, 0.2, 0.1];
     weights.forEach((wt, idx) => {
@@ -1657,19 +1661,25 @@
         .map((p, idx) => (isTeamBattleRival(snapshot, meSlot, idx, opts.attackOrder) && p && !p.closed && !p.eliminated && !playerAttacksSlot(p, meSlot) ? idx : -1))
         .filter((idx) => idx >= 0);
       if (activeOppSlots.length > 0) {
-        const fallbackWt = 0.45 / activeOppSlots.length;
         const oppSlotSet = new Set(activeOppSlots);
-        for (const u of snapshot.units || []) {
-          if (!oppSlotSet.has(u.player) || u.side !== "defender") continue;
+        const oppUnits = (snapshot.units || []).filter((u) => oppSlotSet.has(u.player) && u.side === "defender");
+        let rawOppTotal = 0;
+        const oppArmTmp = new Map();
+        const oppAtkTmp = new Map();
+        for (const u of oppUnits) {
           const st = ctx.stages.get(u.unitId);
           if (!st) continue;
-          const oppWt = sequenceNextMap.get(u.player)?.weight ?? (sequenceNextMap.size > 0 ? 0.1 : fallbackWt);
-          lookaheadArmorMap.set(st.armorType, (lookaheadArmorMap.get(st.armorType) || 0) + oppWt);
-          lookaheadAtkMap.set(st.attackType, (lookaheadAtkMap.get(st.attackType) || 0) + oppWt);
+          const oppWt = sequenceNextMap.get(u.player)?.weight ?? (sequenceNextMap.size > 0 ? 0.15 : 1 / activeOppSlots.length);
+          rawOppTotal += oppWt;
+          oppArmTmp.set(st.armorType, (oppArmTmp.get(st.armorType) || 0) + oppWt);
+          oppAtkTmp.set(st.attackType, (oppAtkTmp.get(st.attackType) || 0) + oppWt);
           for (const p of st.passives || []) {
             if (p.kind) lookaheadPassives.add(p.kind);
           }
         }
+        const oppNorm = rawOppTotal > 0 ? 0.4 / rawOppTotal : 0;
+        for (const [k, v] of oppArmTmp.entries()) lookaheadArmorMap.set(k, (lookaheadArmorMap.get(k) || 0) + v * oppNorm);
+        for (const [k, v] of oppAtkTmp.entries()) lookaheadAtkMap.set(k, (lookaheadAtkMap.get(k) || 0) + v * oppNorm);
       }
     }
     const weightedArmorEntries = [...lookaheadArmorMap.entries()];
@@ -2594,6 +2604,11 @@
       hasPendingUpgrade,
       hasAffordableUpgrade,
       defenderCount: myDefs.length,
+      ownedTypeCounts: defenderSnapshots.reduce((acc, d) => {
+        const t = d.st.type;
+        if (t) acc[t] = (acc[t] || 0) + 1;
+        return acc;
+      }, {}),
       emergencyMode,
       emergencyReasons,
       modeState,
@@ -3052,7 +3067,7 @@
         const reachRoi = (w.reachableDps || w.dpsNow) / Math.max(1, (w.reachableCost || w.price) / Math.max(0.1, w.chance));
         const baseRoi =
           analysis.defenderCount === 0 || analysis.wave <= 3
-            ? reachRoi * 0.8 + w.fullLineDpsPerGold * 0.2
+            ? (availableGold >= 35 ? reachRoi * 0.55 + w.fullLineDpsPerGold * 0.45 : reachRoi * 0.8 + w.fullLineDpsPerGold * 0.2)
             : needDefense || needRoleFill
               ? w.fullLineDpsPerGold * 0.45 + reachRoi * 0.35 + w.dpsPerExpectedGold * 0.25
               : w.fullLineDpsPerGold * 0.6 + reachRoi * 0.25 + w.dpsPerExpectedGold * 0.2;
@@ -3060,8 +3075,19 @@
           analysis.defenderCount === 0 && !w.tradeTarget
             ? ((w.reachableDps || w.dpsNow) >= 80 ? 1.5 : (w.reachableDps || w.dpsNow) < 35 ? 0.3 : 1.0)
             : 1.0;
+        const earlyCoreCeilingMult =
+          analysis.wave <= 5 && availableGold >= w.price + 10 && (w.maxDps >= 3500 || w.isAoeOrAura || w.isTankRole)
+            ? 1.35
+            : 1.0;
+        const ownedOfType = analysis.ownedTypeCounts?.[w.type] || 0;
+        const varietyMult =
+          analysis.defenderCount >= 1 && !w.tradeTarget && !isLegend
+            ? (ownedOfType === 0 ? (w.typeMultVsIncoming >= 1.5 ? 1.45 : 1.3) : ownedOfType >= 2 ? 0.68 : 1.0)
+            : 1.0;
         const roleNeedMult =
           (w.patternFit || 1) *
+          earlyCoreCeilingMult *
+          varietyMult *
           (analysis.missingFrontline && w.isTankRole ? 1.85 : 1.0) *
           (analysis.wave >= 14 && (analysis.heavyTankCount || 0) === 0 && w.isHeavyTank ? 1.75 : 1.0) *
           (analysis.wave >= 14 && (analysis.auraCount || 0) === 0 && w.hasAuraPassive ? 1.55 : 1.0) *
