@@ -348,6 +348,8 @@
       }
       .b-now { background: #2E6B2A; color: #fff; }
       .b-hold { background: #D99B26; color: #1b1b1b; }
+      .pbar { height: 6px; border-radius: 99px; background: rgba(128,128,128,0.22); overflow: hidden; margin-top: 3px; }
+      .pfill { height: 100%; border-radius: 99px; transition: width 0.2s ease; }
       .b-wait { background: #6B6558; color: #fff; }
       .b-save { background: #3B8FD9; color: #fff; }
       .b-atk { background: #B8431A; color: #fff; }
@@ -422,7 +424,8 @@
       </div>
       <div class="tabs" id="tabs" hidden>
         <button class="tab on" data-tab="eff" type="button">⚡ S-Prio</button>
-        <button class="tab" data-tab="ai" type="button">🤖 AI Coach</button>
+        <button class="tab" data-tab="meta" type="button">📐 Formasi</button>
+        <button class="tab" data-tab="ai" type="button">🤖 AI</button>
         <button class="tab" data-tab="pat" type="button">🎯 Pattern</button>
         <button class="tab" data-tab="ply" type="button">👥 Player</button>
         <button class="tab" data-tab="calc" type="button">🧮 Manual</button>
@@ -460,6 +463,7 @@
           </div>
           <div id="eff-dyn"></div>
         </div>
+        <div id="pane-meta" hidden></div>
         <div id="pane-ai" hidden></div>
         <div id="pane-pat" hidden></div>
         <div id="pane-ply" hidden></div>
@@ -584,6 +588,7 @@
   const $autoLog = shadow.getElementById("auto-log");
   const panes = {
     eff: shadow.getElementById("pane-eff"),
+    meta: shadow.getElementById("pane-meta"),
     ai: shadow.getElementById("pane-ai"),
     pat: shadow.getElementById("pane-pat"),
     ply: shadow.getElementById("pane-ply"),
@@ -1944,6 +1949,13 @@
     if (state.snapshot) {
       const p = E.analyzePattern(state.ctx, state.snapshot, state.meta.meSlot, modeKey, state.waveTracker, seed, attackOrder);
       if (p) {
+        const clrPct = p.estClearTimeSec > 0 ? Math.min(100, Math.round((p.estClearTimeSec / 120) * 100)) : 0;
+        const survCap = Math.max(30, (p.estClearTimeSec || 20) * 1.5);
+        const survPct = Number.isFinite(p.estSurviveTimeSec) ? Math.min(100, Math.round((p.estSurviveTimeSec / survCap) * 100)) : 100;
+        const clrColor = p.estClearTimeSec <= 90 ? "#2E6B2A" : p.estClearTimeSec <= 115 ? "#D99B26" : "#C93B2B";
+        const survColor = !Number.isFinite(p.estSurviveTimeSec) || p.battleMargin >= 1.15 ? "#2E6B2A" : p.battleMargin >= 0.9 ? "#D99B26" : "#C93B2B";
+        const topAtk = p.typeCounters?.[0];
+        const topArm = p.armorCounters?.[0];
         html += renderWaveReportCard();
         html += `
           <div class="card">
@@ -1951,9 +1963,18 @@
             <div class="grid2">
               <div class="stat"><small>Total Incoming HP</small><b>${fmt(p.incomingSummary.totalHp, 0)} HP</b></div>
               <div class="stat"><small>Efektif DPS Kamu vs Musuh</small><b>${fmt(p.myEffectiveDpsVsIncoming)} DPS</b></div>
-              <div class="stat"><small>Est. Clear Time</small><b>${p.estClearTimeSec > 0 ? `${fmt(p.estClearTimeSec)}s / 120s` : "–"}</b></div>
-              <div class="stat"><small>Est. Defender Bertahan</small><b>${Number.isFinite(p.estSurviveTimeSec) ? `${fmt(p.estSurviveTimeSec)}s (Margin ${Math.round(p.battleMargin * 100)}%)` : "Aman"}</b></div>
+              <div class="stat">
+                <small>Est. Clear Time</small>
+                <b>${p.estClearTimeSec > 0 ? `${fmt(p.estClearTimeSec)}s / 120s` : "–"}</b>
+                <div class="pbar"><div class="pfill" style="width:${clrPct}%;background:${clrColor};"></div></div>
+              </div>
+              <div class="stat">
+                <small>Est. Defender Bertahan</small>
+                <b>${Number.isFinite(p.estSurviveTimeSec) ? `${fmt(p.estSurviveTimeSec)}s (Margin ${Math.round(p.battleMargin * 100)}%)` : "Aman"}</b>
+                <div class="pbar"><div class="pfill" style="width:${survPct}%;background:${survColor};"></div></div>
+              </div>
             </div>
+            ${topAtk || topArm ? `<div class="tip" style="margin-top:6px;">${topAtk ? `🎯 Counter Serang: <b>${topAtk.icon} ${esc(topAtk.element)}</b> (${topAtk.avgMultiplier.toFixed(2)}×)` : ""}${topAtk && topArm ? " · " : ""}${topArm ? `🛡️ Armor Tahan: <b>${topArm.icon} ${esc(topArm.element)}</b> (${Math.round(topArm.avgTaken * 100)}% dmg)` : ""}</div>` : ""}
           </div>
         `;
 
@@ -2155,16 +2176,24 @@
       </div>`;
     }
 
+    const maxLobbyDps = Math.max(100, ...list.map((x) => x.summary?.totalDps || 0));
     el.innerHTML = duelHtml + list
       .map((p) => {
+        const teamBadge =
+          attackOrder === "teams"
+            ? `<span class="badge ${p.slot < 5 ? "b-tgt" : "b-atk"}">${p.slot < 5 ? "ASH" : "ROCKET"}</span>`
+            : "";
         const badges = [
           p.isMe ? `<span class="badge b-save">KAMU</span>` : "",
+          teamBadge,
           p.attacksMe ? `<span class="badge b-atk">SERANG KAMU</span>` : "",
           p.iAttack ? `<span class="badge b-tgt">TARGET KAMU</span>` : "",
           p.eliminated ? `<span class="badge b-wait">OUT</span>` : ""
         ]
           .filter(Boolean)
           .join(" ");
+        const pwrPct = Math.min(100, Math.round(((p.summary?.totalDps || 0) / maxLobbyDps) * 100));
+        const pwrColor = p.isMe ? "#2E6B2A" : p.attacksMe ? "#C93B2B" : "#3B8FD9";
 
         const roster = p.summary.items
           .map(
@@ -2187,11 +2216,128 @@
               <span>Army Value: <b>${fmt(p.summary.totalValue, 0)}g</b></span>
               <span>Total DPS: <b>${fmt(p.summary.totalDps)}</b> · HP: <b>${fmt(p.summary.totalHp, 0)}</b></span>
             </div>
-            <div style="font-size:11px; margin-top:3px;">${roster || `<span class="muted">Belum punya unit</span>`}</div>
+            <div class="pbar"><div class="pfill" style="width:${pwrPct}%;background:${pwrColor};"></div></div>
+            <div style="font-size:11px; margin-top:4px;">${roster || `<span class="muted">Belum punya unit</span>`}</div>
           </div>
         `;
       })
       .join("");
+  }
+
+  function renderMetaTab() {
+    const el = panes.meta;
+    if (!state.ctx || !state.snapshot) {
+      el.innerHTML = `<div class="card"><h4>📐 Formasi &amp; Meta</h4><div class="muted">Mulai match untuk melihat peta formasi 2D, sinergi komposisi tim, dan counter meta cepat.</div></div>`;
+      return;
+    }
+    const { modeKey, income, seed, attackOrder } = detectModeAndIncome();
+    const res = E.analyzeUpgrades(state.ctx, state.snapshot, state.meta.meSlot, modeKey, income, state.waveTracker, seed, currentAnalysisOpts());
+    if (!res) return;
+    const curPreset = state.autoOpts.formationPreset || "balanced";
+    const formPlan = E.planFormation(state.ctx, state.snapshot, state.meta.meSlot, {
+      pattern: res.pattern,
+      modeKey,
+      seed,
+      formationPreset: curPreset
+    });
+    const reg = state.ctx.data?.regions?.[state.meta.meSlot];
+    const base = reg?.baseLane;
+    const myDefs = (state.snapshot.units || []).filter((u) => u.player === state.meta.meSlot && u.side === "defender");
+
+    let svgHtml = "";
+    if (base) {
+      const W = 280, H = 190, PAD = 10;
+      const bw = Math.max(1, base.maxX - base.minX);
+      const bh = Math.max(1, base.maxY - base.minY);
+      const sx = (x) => Math.round(PAD + ((x - base.minX) / bw) * (W - PAD * 2));
+      const sy = (y) => Math.round(PAD + ((y - base.minY) / bh) * (H - PAD * 2));
+      const ws = reg.waveSpawn;
+      const le = reg.laneEnd;
+      const wsRect = ws ? `<rect x="${sx(ws.minX)}" y="${sy(ws.minY)}" width="${Math.max(4, sx(ws.maxX) - sx(ws.minX))}" height="${Math.max(4, sy(ws.maxY) - sy(ws.minY))}" fill="rgba(214,40,40,0.14)" stroke="#D62828" stroke-dasharray="3 2" stroke-width="1"/>` : "";
+      const leRect = le ? `<rect x="${sx(le.minX)}" y="${sy(le.minY)}" width="${Math.max(4, sx(le.maxX) - sx(le.minX))}" height="${Math.max(4, sy(le.maxY) - sy(le.minY))}" fill="rgba(217,155,38,0.14)" stroke="#D99B26" stroke-dasharray="3 2" stroke-width="1"/>` : "";
+      const moveById = new Map((formPlan.moves || []).map((m) => [m.unit, m]));
+      const roleColor = (role) =>
+        /Tank/i.test(role) ? "#10B981" :
+        /Ujung/i.test(role) ? "#F97316" :
+        /Heal/i.test(role) ? "#EC4899" :
+        /Aura/i.test(role) ? "#3B82F6" :
+        /Sniper/i.test(role) ? "#8B5CF6" : "#EAB308";
+
+      const dots = myDefs.map((u) => {
+        const mv = moveById.get(u.id);
+        const tx = mv ? mv.x : u.x;
+        const ty = mv ? mv.y : u.y;
+        const col = roleColor(mv?.role || "");
+        const st = state.ctx.stages.get(u.unitId);
+        const title = `${st?.species || "Unit"} (${mv?.role || "Posisi"})`;
+        const line = mv ? `<line x1="${sx(u.x)}" y1="${sy(u.y)}" x2="${sx(tx)}" y2="${sy(ty)}" stroke="rgba(16,185,129,0.5)" stroke-width="1" stroke-dasharray="2 2"/>` : "";
+        return `${line}<circle cx="${sx(tx)}" cy="${sy(ty)}" r="4.5" fill="${col}" stroke="#111" stroke-width="0.8"><title>${esc(title)}</title></circle>`;
+      }).join("");
+
+      svgHtml = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-height:175px;border-radius:6px;background:rgba(0,0,0,0.16);border:1px solid rgba(128,128,128,0.25);">
+          ${wsRect}${leRect}
+          <text x="${PAD + 4}" y="${PAD + 11}" font-size="8" fill="#D62828" font-weight="700">SPAWN WAVE</text>
+          <text x="${PAD + 4}" y="${H - PAD - 3}" font-size="8" fill="#D99B26" font-weight="700">LANE END</text>
+          ${dots}
+        </svg>
+        <div class="row muted" style="font-size:10px; margin-top:4px;">
+          <span>🟢 Tank</span><span>🟠 Ujung</span><span>🩷 Heal</span><span>🔵 Aura</span><span>🟡 Melee/Mid</span><span>🟣 Sniper</span>
+        </div>
+      `;
+    }
+
+    const typeBadges = E.TYPE_CYCLE.map((t) => {
+      const cnt = res.ownedTypeCounts?.[t] || 0;
+      const cls = cnt === 0 ? "b-wait" : cnt >= 2 ? "b-hold" : "b-now";
+      return `<span class="badge ${cls}">${E.TYPE_ICON[t] || ""} ${t}: ${cnt}</span>`;
+    }).join(" ");
+
+    const checklistHtml = (res.waveAnticipation?.checklist || [])
+      .map((c) => `<span class="badge ${c.ok ? "b-now" : "b-atk"}">${c.ok ? "✅" : "❌"} ${esc(c.label)}</span>`)
+      .join(" ");
+
+    const topCtrs = (res.pattern?.typeCounters || []).slice(0, 3)
+      .map((c) => `<span class="badge ${c.avgMultiplier >= 1.5 ? "b-now" : "b-hold"}">${c.icon} ${esc(c.element)} ${c.avgMultiplier.toFixed(2)}×</span>`)
+      .join(" ");
+
+    const bestWilds = (res.wildOptions || []).filter((w) => w.wildVerdict !== "TAHAN (DUPLIKAT)").slice(0, 3);
+    const wildHtml = bestWilds.length
+      ? bestWilds.map((w) => `<div class="item row" style="justify-content:space-between;">
+          <span>${E.TYPE_ICON[w.type] || ""} <b>${esc(w.species)}</b> (${w.price}g · ${Math.round(w.chance * 100)}%) · <span class="muted">${esc(w.wildVerdict)}</span></span>
+          <button class="btn mini" data-act-catch="${w.wildId}" data-label="${esc(w.species)}" type="button">⚡ Catch</button>
+        </div>`).join("")
+      : `<div class="muted">Belum ada wild counter unggulan.</div>`;
+
+    el.innerHTML = `
+      <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:4px; gap:4px;">
+          <h4 style="margin:0;">📐 Peta Formasi 2D</h4>
+          <div class="row" style="gap:4px;">
+            <select id="opt-pos-preset" style="font-size:11px; padding:2px 4px;">
+              <option value="balanced" ${curPreset === "balanced" ? "selected" : ""}>Seimbang (Agak Belakang)</option>
+              <option value="defensive" ${curPreset === "defensive" ? "selected" : ""}>Defensif Dalam (Pocket)</option>
+              <option value="aggressive" ${curPreset === "aggressive" ? "selected" : ""}>Agresif (Intercept)</option>
+            </select>
+            <button class="btn mini" data-apply-pos="1" type="button" ${state.snapshot.phase !== "countdown" || !formPlan.moves.length ? "disabled" : ""}>${formPlan.moves.length ? `⚡ Rapikan (${formPlan.moves.length})` : "Rapi"}</button>
+          </div>
+        </div>
+        ${svgHtml}
+        <div class="muted" style="margin-top:4px;">${esc(formPlan.summary)} · Aura: ${formPlan.coverageBefore}% → <b>${formPlan.coverageAfter}%</b></div>
+      </div>
+
+      <div class="card">
+        <h4>🧩 Sinergi Peran &amp; Variasi Elemen</h4>
+        <div class="row" style="margin-bottom:5px;">${checklistHtml}</div>
+        <div class="row">${typeBadges}</div>
+      </div>
+
+      <div class="card">
+        <h4>🎯 Meta Counter Cepat (${esc(attackOrder === "teams" ? "Team Battle" : modeKey)})</h4>
+        <div class="row" style="margin-bottom:5px;">${topCtrs || `<span class="muted">Belum ada target lawan.</span>`}</div>
+        ${wildHtml}
+      </div>
+    `;
   }
 
   function initCalculatorDom() {
@@ -2682,6 +2828,7 @@
   function renderOpenPane() {
     if (state.collapsed) return;
     if (state.activeTab === "eff") renderEfficiency();
+    else if (state.activeTab === "meta") renderMetaTab();
     else if (state.activeTab === "ai") renderAiTab();
     else if (state.activeTab === "pat") renderPattern();
     else if (state.activeTab === "ply") renderPlayers();
