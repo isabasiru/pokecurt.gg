@@ -1164,6 +1164,29 @@
     return best || { stage: cur, costToMax: 0 };
   }
 
+  function getFamilyRoot(ctx, stageId) {
+    if (!ctx || !stageId) return stageId || "";
+    if (!ctx._familyRootCache) {
+      const prevMap = new Map();
+      for (const u of ctx.stages.values()) {
+        for (const n of upgradeOptionsOf(u)) {
+          if (!prevMap.has(n)) prevMap.set(n, u.id);
+        }
+      }
+      ctx._familyRootCache = new Map();
+      for (const st of ctx.stages.values()) {
+        let cur = st.id;
+        const seen = new Set();
+        while (prevMap.has(cur) && !seen.has(cur)) {
+          seen.add(cur);
+          cur = prevMap.get(cur);
+        }
+        ctx._familyRootCache.set(st.id, cur);
+      }
+    }
+    return ctx._familyRootCache.get(stageId) || stageId;
+  }
+
   function stageUtilityScore(ctx, st, avgMultFn, teamBaseDps = 4000) {
     if (!st) return 0;
     const stats = unitCombatStats(ctx, st);
@@ -2204,7 +2227,10 @@
       const isPierceCarry = (maxSt.attackType === "pierce" || st.attackType === "pierce") && Math.max(effectiveMaxDps, maxStats.multiTargetDpsEst) >= 2000;
       const isMeleeLine = (maxSt.range || 0) <= 200;
       const isLegendOrRareWild = price >= (catchRules?.legend?.minCost ?? 200) || !!w.rare;
+      const stRoot = getFamilyRoot(ctx, st.id);
       const duplicateCount = defenderSnapshots.filter((d) => {
+        const dRoot = getFamilyRoot(ctx, d.st.id);
+        if (dRoot && stRoot && dRoot === stRoot) return true;
         const { stage: dMax } = maxStageOf(ctx, d.st.id);
         return dMax?.id === maxSt.id || d.st.species === maxSt.species || d.st.species === st.species;
       }).length;
@@ -3576,25 +3602,7 @@
     };
 
     // Evolution family root key so identical units & same-line evolutions stand adjacent
-    if (!ctx._familyRootCache) {
-      const prevMap = new Map();
-      for (const u of ctx.units || []) {
-        for (const n of upgradeOptionsOf(u)) {
-          if (!prevMap.has(n)) prevMap.set(n, u.id);
-        }
-      }
-      ctx._familyRootCache = new Map();
-      for (const st of ctx.stages.values()) {
-        let cur = st.id;
-        const seen = new Set();
-        while (prevMap.has(cur) && !seen.has(cur)) {
-          seen.add(cur);
-          cur = prevMap.get(cur);
-        }
-        ctx._familyRootCache.set(st.id, cur);
-      }
-    }
-    const familyKeyOf = (st) => ctx._familyRootCache.get(st?.id) || st?.species || st?.id || "";
+    const familyKeyOf = (st) => getFamilyRoot(ctx, st?.id) || st?.species || st?.id || "";
 
     const reg = ctx.data?.regions?.[meSlot];
     let base = reg?.baseLane;
