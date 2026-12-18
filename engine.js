@@ -3257,8 +3257,14 @@
 
       const knowledgeInterestOverride =
         matchesUrgentKnowledge || (item.kind === "upgrade" && !!item.tradeTarget) || ((item.isLegend || item.isRare) && item.cost <= availableGold);
+      const midLateBankSpend =
+        item.kind === "upgrade" &&
+        item.sRole !== "SKIP-FILLER" &&
+        analysis.wave >= 12 &&
+        availableGold >= item.cost + 400 &&
+        (availableGold >= 1200 || (me.lives ?? 20) <= 15);
 
-      if (!stillNeedDefense && breaksInterest && !ultraHighRoi && !coreRoleCatchOverride && !lowInterestSpending && !knowledgeInterestOverride) {
+      if (!stillNeedDefense && breaksInterest && !ultraHighRoi && !coreRoleCatchOverride && !lowInterestSpending && !knowledgeInterestOverride && !midLateBankSpend) {
         continue;
       }
 
