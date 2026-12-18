@@ -3694,6 +3694,7 @@
     // 5. sniperUnits: Range >= 450 long-range artillery (safest backline)
     const vanguardUnits = [];
     const meleeUnits = [];
+    const healUnits = [];
     const auraUnits = [];
     const midRangeUnits = [];
     const sniperUnits = [];
@@ -3702,7 +3703,9 @@
       const st = ctx.stages.get(u.unitId);
       const passives = st?.passives || [];
       const range = st?.range || 0;
-      const hasAuraOrHeal = passives.some((p) => p.kind === "aura" || p.kind === "heal");
+      const hasAura = passives.some((p) => p.kind === "aura" && !p.enemies);
+      const hasHeal = passives.some((p) => p.kind === "heal");
+      const hasAuraOrHeal = hasAura || hasHeal;
       const hasHardTankPassive = passives.some((p) => p.kind === "reincarnate" || p.kind === "hardenedSkin" || p.kind === "immolation");
       const armorResilience = ((st?.hp || 100) * (1 + (st?.armor || 0) * 0.06)) / avgArmorTaken(st?.armorType || "none");
       const isDedicatedTank =
@@ -3713,7 +3716,9 @@
       const stats = unitCombatStats(ctx, st);
       const familyKey = familyKeyOf(st);
 
-      if (hasAuraOrHeal && !hasHardTankPassive && !(range <= 200 && (st?.hp || 0) >= 50000)) {
+      if (hasHeal && !hasAura && !hasHardTankPassive) {
+        healUnits.push({ u, st, familyKey, priority: (st?.pointValue || 0) + (st?.hp || 0) * 0.05 });
+      } else if (hasAuraOrHeal && !hasHardTankPassive && !(range <= 200 && (st?.hp || 0) >= 50000)) {
         auraUnits.push({ u, st, familyKey, priority: (st?.pointValue || 0) + (stats?.multiTargetDpsEst || 0) * 0.05 });
       } else if (isDedicatedTank) {
         vanguardUnits.push({
@@ -3750,6 +3755,7 @@
           (a.u.id || 0) - (b.u.id || 0)
       );
     };
+    sortByFamilyAndPriority(healUnits);
     sortByFamilyAndPriority(auraUnits);
     sortByFamilyAndPriority(vanguardUnits);
     sortByFamilyAndPriority(meleeUnits);
@@ -3881,13 +3887,16 @@
       });
     };
 
-    // Place Aura/Heal between melee & ranged, Edge at spawn exit (not inside spawn), Vanguard/Melee behind Edge, Mid/Snipers back
-    placeTier(auraUnits, "Aura/Heal", fOff.aura, 1, 122, Math.round(duelTankShift * 0.35));
+    // Place Aura at hub, Edge at spawn exit, Vanguard/Melee behind Edge, Healer right behind Vanguard, Mid-Range within shooting reach, Snipers back
+    const minMidRange = midRangeUnits.length ? Math.min(...midRangeUnits.map((m) => m.st?.range || 300)) : 300;
+    const midFwd = Math.min(fOff.mid + noFrontlineCenterShift, fOff.vanguard + Math.max(200, Math.round(minMidRange * 0.85)));
+    placeTier(auraUnits, "Aura Hub", fOff.aura, 1, 122, Math.round(duelTankShift * 0.35));
     placeTier(edgeVanguardUnits, "Ujung Depan", Math.max(-maxFwdDepth + 24, fOff.edge), 1, enemyHasAoe ? 148 : 122, duelTankShift);
     placeTier(vanguardUnits, "Vanguard Tank", fOff.vanguard, 1, enemyHasAoe ? 144 : 120, duelTankShift);
+    placeTier(healUnits, "Healer", fOff.vanguard + 75, 1, 120, Math.round(duelTankShift * 0.6));
     placeTier(meleeUnits, "Melee DPS", vanguardUnits.length ? fOff.melee : Math.round((fOff.vanguard + fOff.melee) / 2), 1, enemyHasAoe ? 144 : 118, Math.round(duelTankShift * 0.85));
-    placeTier(midRangeUnits, "Mid-Range", fOff.mid + noFrontlineCenterShift, 1, latStep, duelCarryShift);
-    placeTier(sniperUnits, "Sniper ≥450", (midRangeUnits.length ? fOff.sniper : fOff.mid + 20) + noFrontlineCenterShift, 1, latStep, duelCarryShift);
+    placeTier(midRangeUnits, "Mid-Range", midFwd, 1, latStep, duelCarryShift);
+    placeTier(sniperUnits, "Sniper ≥450", (midRangeUnits.length ? fOff.sniper : midFwd + 30) + (midRangeUnits.length ? noFrontlineCenterShift : 0), 1, latStep, duelCarryShift);
 
     const moves = [];
     for (const a of assignments) {
