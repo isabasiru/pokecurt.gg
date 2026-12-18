@@ -618,7 +618,7 @@
   function scheduleRender(immediate = false) {
     updateHeaderBar();
     if (state.collapsed) return;
-    if (pointerDownInside || (isEditingInput() && state.activeTab === "ai" && !immediate)) {
+    if (pointerDownInside || (isEditingInput() && !immediate)) {
       return;
     }
     const now = performance.now();
@@ -899,11 +899,18 @@
     }
   }
 
+  $body.addEventListener("focusout", () => {
+    setTimeout(() => {
+      if (!isEditingInput() && !pointerDownInside) scheduleRender(false);
+    }, 20);
+  });
+
   // Delegated 1-click actions across all HUD panes
   shadow.addEventListener("change", (e) => {
     const presetSel = e.target.closest("#opt-pos-preset");
     if (presetSel) {
       state.autoOpts.formationPreset = presetSel.value || "balanced";
+      presetSel.blur();
       saveAutoOpts();
       drawArenaOverlay();
       scheduleRender(true);
