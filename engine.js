@@ -3619,7 +3619,8 @@
     const lat = { x: -fwd.y, y: fwd.x };
     const midX = (base.minX + base.maxX) / 2;
     const midY = (base.minY + base.maxY) / 2;
-    const halfSpan = Math.min(500, Math.abs(base.maxX - base.minX) * (enemyHasAoe ? 0.42 : 0.36));
+    const baseW = Math.abs(base.maxX - base.minX);
+    const halfSpan = Math.min(630, baseW * (enemyHasAoe ? 0.46 : 0.43));
 
     // Dynamic Duel positioning: inspect opponent defenders (next wave attackers) & live attackers on our lane
     const isDuelMode = !String(opts.modeKey || "").startsWith("survival");
@@ -3812,14 +3813,14 @@
         }
       }
     }
-    const minGap = enemyHasAoe ? 132 : 110;
+    const minGap = enemyHasAoe ? 156 : 132;
     const ensureFree = (target) => {
       let cand = clampBase(target);
       if (placed.every((q) => Math.hypot(q.x - cand.x, q.y - cand.y) >= minGap)) {
         placed.push(cand);
         return cand;
       }
-      for (let r = minGap; r <= 750; r += 55) {
+      for (let r = minGap; r <= 850; r += 60) {
         for (let k = 0; k < 12; k++) {
           const ang = (k / 12) * Math.PI * 2;
           const p = clampBase({ x: cand.x + r * Math.cos(ang), y: cand.y + r * Math.sin(ang) });
@@ -3844,10 +3845,10 @@
     };
 
     const assignments = [];
-    const baseW = Math.abs(base.maxX - base.minX);
-    const latStep = enemyHasAoe ? 148 : 118;
-    const perRow = Math.max(6, Math.min(10, Math.floor((baseW - 72) / latStep)));
-    const maxFwdDepth = Math.max(200, Math.abs(base.maxY - base.minY) * 0.45);
+    const latStep = enemyHasAoe ? 190 : 160;
+    const rowStep = enemyHasAoe ? 154 : 134;
+    const perRow = Math.max(4, Math.min(8, Math.floor((halfSpan * 2) / latStep)));
+    const maxFwdDepth = Math.max(240, Math.abs(base.maxY - base.minY) * 0.46);
     const hasFront = vanguardUnits.length + meleeUnits.length > 0;
     const noFrontlineCenterShift = hasFront ? 0 : -110;
     const presetKey =
@@ -3875,9 +3876,10 @@
         const row = Math.floor(idx / perRow);
         const colIdx = idx % perRow;
         const rowCount = Math.min(perRow, list.length - row * perRow);
-        const latOffs = rowOffsets(rowCount, step);
+        const dynamicStep = rowCount > 1 ? Math.min(230, Math.max(step, Math.floor((halfSpan * 1.85) / rowCount))) : step;
+        const latOffs = rowOffsets(rowCount, dynamicStep);
         const latOff = Math.max(-halfSpan, Math.min(halfSpan, (latOffs[colIdx] || 0) + tierLatShift));
-        const rawFwd = baseFwdOff + fwdDir * row * (enemyHasAoe ? 124 : 110);
+        const rawFwd = baseFwdOff + fwdDir * row * rowStep;
         const fwdOff = Math.max(-maxFwdDepth, Math.min(maxFwdDepth, rawFwd));
         const pt = ensureFree({
           x: midX + fwd.x * fwdOff + lat.x * latOff,
@@ -3890,11 +3892,11 @@
     // Place Aura at hub, Edge at spawn exit, Vanguard/Melee behind Edge, Healer right behind Vanguard, Mid-Range within shooting reach, Snipers back
     const minMidRange = midRangeUnits.length ? Math.min(...midRangeUnits.map((m) => m.st?.range || 300)) : 300;
     const midFwd = Math.min(fOff.mid + noFrontlineCenterShift, fOff.vanguard + Math.max(200, Math.round(minMidRange * 0.85)));
-    placeTier(auraUnits, "Aura Hub", fOff.aura, 1, 122, Math.round(duelTankShift * 0.35));
-    placeTier(edgeVanguardUnits, "Ujung Depan", Math.max(-maxFwdDepth + 24, fOff.edge), 1, enemyHasAoe ? 148 : 122, duelTankShift);
-    placeTier(vanguardUnits, "Vanguard Tank", fOff.vanguard, 1, enemyHasAoe ? 144 : 120, duelTankShift);
-    placeTier(healUnits, "Healer", fOff.vanguard + 75, 1, 120, Math.round(duelTankShift * 0.6));
-    placeTier(meleeUnits, "Melee DPS", vanguardUnits.length ? fOff.melee : Math.round((fOff.vanguard + fOff.melee) / 2), 1, enemyHasAoe ? 144 : 118, Math.round(duelTankShift * 0.85));
+    placeTier(auraUnits, "Aura Hub", fOff.aura, 1, latStep, Math.round(duelTankShift * 0.35));
+    placeTier(edgeVanguardUnits, "Ujung Depan", Math.max(-maxFwdDepth + 24, fOff.edge), 1, latStep, duelTankShift);
+    placeTier(vanguardUnits, "Vanguard Tank", fOff.vanguard, 1, latStep, duelTankShift);
+    placeTier(healUnits, "Healer", fOff.vanguard + 95, 1, latStep, Math.round(duelTankShift * 0.6));
+    placeTier(meleeUnits, "Melee DPS", vanguardUnits.length ? fOff.melee : Math.round((fOff.vanguard + fOff.melee) / 2), 1, latStep, Math.round(duelTankShift * 0.85));
     placeTier(midRangeUnits, "Mid-Range", midFwd, 1, latStep, duelCarryShift);
     placeTier(sniperUnits, "Sniper ≥450", (midRangeUnits.length ? fOff.sniper : midFwd + 30) + (midRangeUnits.length ? noFrontlineCenterShift : 0), 1, latStep, duelCarryShift);
 
