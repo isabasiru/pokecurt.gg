@@ -41,6 +41,7 @@
       autoCatch: false,
       autoTrade: false,
       autoPosition: false,
+      formationPreset: "balanced",
       autoSell: false,
       qualityFocus: true,
       strictSPriority: true,
@@ -556,7 +557,7 @@
     }
 
     if (state.snapshot.phase === "countdown") {
-      const form = E.planFormation(state.ctx, state.snapshot, state.meta.meSlot, { modeKey, seed });
+      const form = E.planFormation(state.ctx, state.snapshot, state.meta.meSlot, { modeKey, seed, formationPreset: state.autoOpts.formationPreset });
       overlayCtx.strokeStyle = "rgba(16, 185, 129, 0.85)";
       overlayCtx.lineWidth = 2;
       overlayCtx.setLineDash([5, 4]);
@@ -899,6 +900,16 @@
   }
 
   // Delegated 1-click actions across all HUD panes
+  shadow.addEventListener("change", (e) => {
+    const presetSel = e.target.closest("#opt-pos-preset");
+    if (presetSel) {
+      state.autoOpts.formationPreset = presetSel.value || "balanced";
+      saveAutoOpts();
+      drawArenaOverlay();
+      scheduleRender(true);
+    }
+  });
+
   shadow.addEventListener("click", (e) => {
     const focusBtn = e.target.closest("[data-focus-slot]");
     if (focusBtn) {
@@ -1015,7 +1026,7 @@
     if (e.target.closest("[data-apply-pos]")) {
       if (!state.ctx || !state.snapshot || state.snapshot.phase !== "countdown") return;
       const { modeKey, seed, attackOrder } = detectModeAndIncome();
-      const form = E.planFormation(state.ctx, state.snapshot, state.meta.meSlot, { modeKey, seed });
+      const form = E.planFormation(state.ctx, state.snapshot, state.meta.meSlot, { modeKey, seed, formationPreset: state.autoOpts.formationPreset });
       if (form.moves.length) {
         window.postMessage({ source: CMD_SOURCE, type: "manualMove", commands: form.moves }, "*");
         pushLog(`[Manual] Rapikan ${form.moves.length} posisi unit`);
@@ -1548,14 +1559,22 @@
     }
     html += `</div>`;
 
-    const formPlan = E.planFormation(state.ctx, state.snapshot, state.meta.meSlot, { pattern: res.pattern, modeKey, seed });
+    const formPlan = E.planFormation(state.ctx, state.snapshot, state.meta.meSlot, { pattern: res.pattern, modeKey, seed, formationPreset: state.autoOpts.formationPreset });
     const duelHintHtml = formPlan.duelTactic?.active && formPlan.duelTactic.hint
       ? `<div class="tip" style="margin-top:4px;">${esc(formPlan.duelTactic.hint)}</div>`
       : "";
+    const curPreset = state.autoOpts.formationPreset || "balanced";
     html += `<div class="card">
-      <div class="row" style="justify-content:space-between; margin-bottom:4px;">
-        <h4 style="margin:0;">📐 Formasi &amp; Positioning (Duel Dinamis)</h4>
-        <button class="btn mini" data-apply-pos="1" type="button" ${state.snapshot.phase !== "countdown" || !formPlan.moves.length ? "disabled" : ""}>${formPlan.moves.length ? `⚡ Rapikan (${formPlan.moves.length})` : "Sudah Rapi"}</button>
+      <div class="row" style="justify-content:space-between; margin-bottom:4px; gap:4px;">
+        <h4 style="margin:0;">📐 Formasi &amp; Positioning</h4>
+        <div class="row" style="gap:4px;">
+          <select id="opt-pos-preset" style="font-size:11px; padding:2px 4px;">
+            <option value="balanced" ${curPreset === "balanced" ? "selected" : ""}>Seimbang (Agak Belakang)</option>
+            <option value="defensive" ${curPreset === "defensive" ? "selected" : ""}>Defensif Dalam (Pocket)</option>
+            <option value="aggressive" ${curPreset === "aggressive" ? "selected" : ""}>Agresif (Intercept)</option>
+          </select>
+          <button class="btn mini" data-apply-pos="1" type="button" ${state.snapshot.phase !== "countdown" || !formPlan.moves.length ? "disabled" : ""}>${formPlan.moves.length ? `⚡ Rapikan (${formPlan.moves.length})` : "Sudah Rapi"}</button>
+        </div>
       </div>
       <div class="muted">${esc(formPlan.summary)} · Aura: ${formPlan.coverageBefore}% → <b>${formPlan.coverageAfter}%</b></div>
       ${duelHintHtml}
@@ -2376,6 +2395,7 @@
         autoCatch: state.autoOpts.autoCatch && !catchRetryPending,
         autoTrade: state.autoOpts.autoTrade,
         autoPosition: state.autoOpts.autoPosition,
+        formationPreset: state.autoOpts.formationPreset || "balanced",
         autoSell: state.autoOpts.autoSell,
         qualityFocus: state.autoOpts.qualityFocus !== false,
         strictSPriority: state.autoOpts.strictSPriority !== false,

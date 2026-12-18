@@ -2793,7 +2793,7 @@
       }
     }
     if (autoPosition) {
-      const form = planFormation(ctx, snapshot, meSlot, { occupiedIds: skipMoveIds, pattern });
+      const form = planFormation(ctx, snapshot, meSlot, { occupiedIds: skipMoveIds, pattern, formationPreset: opts.formationPreset });
       for (const mv of form.moves) {
         if (skipMoveIds.has(mv.unit)) continue;
         commands.push({
@@ -3843,7 +3843,15 @@
     const perRow = Math.max(6, Math.min(10, Math.floor((baseW - 72) / latStep)));
     const maxFwdDepth = Math.max(200, Math.abs(base.maxY - base.minY) * 0.45);
     const hasFront = vanguardUnits.length + meleeUnits.length > 0;
-    const noFrontlineCenterShift = hasFront ? 0 : -130;
+    const noFrontlineCenterShift = hasFront ? 0 : -110;
+    const presetKey =
+      opts.formationPreset === "defensive" || opts.formationPreset === "aggressive" ? opts.formationPreset : "balanced";
+    const PRESET_OFFSETS = {
+      balanced: { edge: -260, vanguard: -110, melee: -10, aura: 90, mid: 200, sniper: 320, label: "Seimbang" },
+      defensive: { edge: -140, vanguard: 20, melee: 110, aura: 200, mid: 300, sniper: 410, label: "Defensif Dalam" },
+      aggressive: { edge: -330, vanguard: -180, melee: -80, aura: 30, mid: 140, sniper: 250, label: "Agresif" }
+    };
+    const fOff = PRESET_OFFSETS[presetKey];
 
     const duelTankShift = duelTactic.active ? Math.round(duelTactic.latBias * halfSpan * 0.42) : 0;
     const duelCarryShift = duelTactic.active
@@ -3873,13 +3881,13 @@
       });
     };
 
-    // Place Aura/Heal core near center, Edge Vanguard at very top entrance, Vanguard/Melee behind Edge, Mid/Snipers back
-    placeTier(auraUnits, "Aura/Heal", 0, 1, 122, Math.round(duelTankShift * 0.35));
-    placeTier(edgeVanguardUnits, "Ujung Depan", -maxFwdDepth + 12, 1, enemyHasAoe ? 148 : 122, duelTankShift);
-    placeTier(vanguardUnits, "Vanguard Tank", -210, -1, enemyHasAoe ? 144 : 120, duelTankShift);
-    placeTier(meleeUnits, "Melee DPS", vanguardUnits.length ? -120 : -175, -1, enemyHasAoe ? 144 : 118, Math.round(duelTankShift * 0.85));
-    placeTier(midRangeUnits, "Mid-Range", 115 + noFrontlineCenterShift, 1, latStep, duelCarryShift);
-    placeTier(sniperUnits, "Sniper ≥450", (midRangeUnits.length ? 235 : 135) + noFrontlineCenterShift, 1, latStep, duelCarryShift);
+    // Place Aura/Heal between melee & ranged, Edge at spawn exit (not inside spawn), Vanguard/Melee behind Edge, Mid/Snipers back
+    placeTier(auraUnits, "Aura/Heal", fOff.aura, 1, 122, Math.round(duelTankShift * 0.35));
+    placeTier(edgeVanguardUnits, "Ujung Depan", Math.max(-maxFwdDepth + 24, fOff.edge), 1, enemyHasAoe ? 148 : 122, duelTankShift);
+    placeTier(vanguardUnits, "Vanguard Tank", fOff.vanguard, 1, enemyHasAoe ? 144 : 120, duelTankShift);
+    placeTier(meleeUnits, "Melee DPS", vanguardUnits.length ? fOff.melee : Math.round((fOff.vanguard + fOff.melee) / 2), 1, enemyHasAoe ? 144 : 118, Math.round(duelTankShift * 0.85));
+    placeTier(midRangeUnits, "Mid-Range", fOff.mid + noFrontlineCenterShift, 1, latStep, duelCarryShift);
+    placeTier(sniperUnits, "Sniper ≥450", (midRangeUnits.length ? fOff.sniper : fOff.mid + 20) + noFrontlineCenterShift, 1, latStep, duelCarryShift);
 
     const moves = [];
     for (const a of assignments) {
