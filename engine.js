@@ -1556,8 +1556,8 @@
       }
     }
 
-    // 4b. Protect 1 Healer (Chansey -> Blissey) at wave >= 10 when team has >= 4 units
-    if (wave >= 10 && enriched.length >= 4) {
+    // 4b. Protect 1 Healer (Chansey -> Blissey) at wave >= 10 (or wave >= 8 in survivalOld) when team has >= 4 units
+    if ((wave >= 10 || (modeKey === "survivalOld" && wave >= 8)) && enriched.length >= 4) {
       const hasSHeal = enriched.some(
         (e) => (e.st.passives || []).some((p) => p.kind === "heal") && map.get(e.id)?.sTier === "S"
       );
@@ -1716,7 +1716,9 @@
     const recentLeakWaves = (waveTracker?.waves || []).filter(
       (w) => w && (w.livesLost || 0) > 0 && curSnapWave - (w.wave || 0) <= 3
     ).length;
-    const safeMarginTarget = Math.round(Math.min(1.45, 1.15 + recentLeakWaves * 0.15) * 100) / 100;
+    const isSurvOld = modeKey === "survivalOld";
+    const baseSafetyTarget = isSurvOld && wave >= 48 ? 1.28 : 1.15;
+    const safeMarginTarget = Math.round(Math.min(1.55, baseSafetyTarget + recentLeakWaves * 0.15) * 100) / 100;
     const emergencyReasons = [];
     if ((latestWaveRec?.livesLost || 0) > 0) emergencyReasons.push(`Wave lalu bocor -${latestWaveRec.livesLost}❤`);
     if ((me.lives ?? 20) <= 8) emergencyReasons.push(`Lives kritis (${me.lives})`);
@@ -2185,8 +2187,10 @@
         const tradeFeederCount = defenderSnapshots.filter(
           (d) => d.st.id === giveId || stageEvolutionPathTo(ctx, d.st.id, giveId) !== null
         ).length;
-        // Mass-Trade: allow 1 feeder anytime, or up to 2 active feeders when defense & gold are healthy (never clog 3+ feeders)
-        const canMassTrade = tradeFeederCount === 0 || (tradeFeederCount === 1 && !emergencyMode && wave >= 6 && gold >= price + 200);
+        // Mass-Trade: allow 1 feeder anytime, or up to 2 active feeders when defense & gold are healthy (earlier W5+ in survivalOld)
+        const minMassWave = modeKey === "survivalOld" ? 5 : 6;
+        const minMassBuf = modeKey === "survivalOld" ? 150 : 200;
+        const canMassTrade = tradeFeederCount === 0 || (tradeFeederCount === 1 && !emergencyMode && wave >= minMassWave && gold >= price + minMassBuf);
         if (canMassTrade) {
           tradeTarget = {
             slot: t.slot,
@@ -2939,6 +2943,7 @@
           c.sRole === "S-AI-PIN" ? 1.9 :
           c.sRole === "S-CARRY-2" ? 1.65 :
           c.sRole === "S-TANK" ? (frontlineFragile ? 2.6 : tankLevelBehind ? 2.0 : 1.45) :
+          c.sRole === "S-HEAL" ? (modeKey === "survivalOld" && analysis.wave >= 18 ? 1.65 : 1.25) :
           c.sRole === "S-AURA" ? 1.35 : 1.0;
         const valMult = qualityFocus && analysis.defenderCount >= 1 ? 1 + Math.min(2.2, (c.fromValue || 0) / 300) : 1.0;
         const lvlMult = qualityFocus ? ((c.fromLevel || 0) >= 40 ? 1.35 : (c.fromLevel || 0) >= 25 ? 1.15 : 1.0) : 1.0;
@@ -3283,12 +3288,13 @@
 
       const knowledgeInterestOverride =
         matchesUrgentKnowledge || (item.kind === "upgrade" && !!item.tradeTarget) || ((item.isLegend || item.isRare) && item.cost <= availableGold);
+      const bankThreshold = modeKey === "survivalOld" && analysis.wave < 41 ? 2600 : 1200;
       const midLateBankSpend =
         item.kind === "upgrade" &&
         item.sRole !== "SKIP-FILLER" &&
         analysis.wave >= 12 &&
         availableGold >= item.cost + 400 &&
-        (availableGold >= 1200 || (me.lives ?? 20) <= 15);
+        (availableGold >= bankThreshold || (modeKey === "survivalOld" && analysis.wave >= 41) || (me.lives ?? 20) <= 12);
 
       if (!stillNeedDefense && breaksInterest && !ultraHighRoi && !coreRoleCatchOverride && !lowInterestSpending && !knowledgeInterestOverride && !midLateBankSpend) {
         continue;
