@@ -3288,13 +3288,14 @@
 
       const knowledgeInterestOverride =
         matchesUrgentKnowledge || (item.kind === "upgrade" && !!item.tradeTarget) || ((item.isLegend || item.isRare) && item.cost <= availableGold);
-      const bankThreshold = modeKey === "survivalOld" && analysis.wave < 41 ? 2600 : 1200;
+      const bankThreshold = modeKey === "survivalOld" ? (analysis.wave >= 28 ? 1200 : 2600) : 1200;
+      const lifeThreshold = modeKey === "survivalOld" ? 16 : 12;
       const midLateBankSpend =
         item.kind === "upgrade" &&
         item.sRole !== "SKIP-FILLER" &&
         analysis.wave >= 12 &&
         availableGold >= item.cost + 400 &&
-        (availableGold >= bankThreshold || (modeKey === "survivalOld" && analysis.wave >= 41) || (me.lives ?? 20) <= 12);
+        (availableGold >= bankThreshold || (modeKey === "survivalOld" && analysis.wave >= 41) || (me.lives ?? 20) <= lifeThreshold);
 
       if (!stillNeedDefense && breaksInterest && !ultraHighRoi && !coreRoleCatchOverride && !lowInterestSpending && !knowledgeInterestOverride && !midLateBankSpend) {
         continue;
